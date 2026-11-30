@@ -1,0 +1,38 @@
+{
+  "name": "[First name Last name]",
+  "skills": [
+    "[Programming language or tool]",
+    "[Skill]"
+  ],
+  "education": [
+    {
+      "qualification": "[Degree or qualification]",
+      "institution": "[University or training provider]",
+      "period": "[Year-Year]"
+    }
+  ],
+  "experience": [
+    {
+      "role": "[Role or position]",
+      "organization": "[Employer or project]",
+      "examples": [
+        "[What did you do or accomplish?]"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "[Project name]",
+      "technologies": [
+        "[Technology]"
+      ],
+      "description": "[Brief description of your contribution]"
+    }
+  ],
+  "languages": [
+    {
+      "language": "[Language]",
+      "proficiency": "[Proficiency]"
+    }
+  ]
+}
