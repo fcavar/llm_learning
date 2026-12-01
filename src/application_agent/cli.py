@@ -119,6 +119,9 @@ def main() -> None:
     analysis["source"] = source
     try:
         save_analysis(args.output, analysis)
+    except FileExistsError:
+        print(f"Analysis file already exists: {args.output}.\nChoose a different output path with \"--output\".")
+        return
     except OSError as error:
         print(f"Could not save the analysis: {error}")
         return

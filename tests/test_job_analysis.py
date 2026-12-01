@@ -40,6 +40,20 @@ def test_no_job_sections_extracted():
 
 
 # Tests for find_matched_skills
+@pytest.mark.parametrize("skill", ["Data analysis", "DATA ANALYSIS", "data analysis"])
+def test_alias_lookup_ignores_profile_skill_case(skill):
+    assert find_matched_skills([skill], "Erfahrung mit Datenanalyse") == [skill]
+
+
+@pytest.mark.parametrize("job_text", ["Datenanalyse", "DATENANALYSE", "Data analysis and Datenanalyse"])
+def test_alias_matches_once_using_profile_name(job_text):
+    assert find_matched_skills(["Data analysis"], job_text) == ["Data analysis"]
+
+
+def test_alias_respects_word_boundaries():
+    assert find_matched_skills(["Data analysis"], "Datenanalyseplattform") == []
+
+
 def test_case_insensitivity():
     skills = ["Python", "sql"]
     job_text = "We are looking for PYTHON and SQL experience."
@@ -99,6 +113,17 @@ def test_missing_file_path(tmp_path):
 
 
 # Tests for save_analysis
+def test_save_analysis_does_not_overwrite_existing_file(tmp_path):
+    output_file = tmp_path / "analysis.json"
+    original_text = '{"existing": true}'
+    output_file.write_text(original_text, encoding="utf-8")
+
+    with pytest.raises(FileExistsError):
+        save_analysis(output_file, {"new": "data"})
+
+    assert output_file.read_text(encoding="utf-8") == original_text
+
+
 def test_save_analysis(tmp_path):
     output_file = tmp_path / "analysis.json"
     analysis = {"matching_skills": ["Python"], "note": "für dich"}

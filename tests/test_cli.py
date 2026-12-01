@@ -33,6 +33,28 @@ def test_main_displays_job_only_when_requested(tmp_path, monkeypatch, capsys, sh
     assert result["matched_skills"] == ["Python"]
 
 
+def test_main_preserves_existing_output_and_explains_options(tmp_path, monkeypatch, capsys):
+    profile_dir = tmp_path / "data" / "profile"
+    profile_dir.mkdir(parents=True)
+    (profile_dir / "profile.json").write_text(
+        json.dumps({"name": "Example", "skills": ["Python"]}), encoding="utf-8"
+    )
+    job_file = tmp_path / "job.txt"
+    job_file.write_text("Python experience", encoding="utf-8")
+    output_file = tmp_path / "result.json"
+    output_file.write_text("original", encoding="utf-8")
+    args = ["application_agent", "--file", str(job_file), "--output", str(output_file)]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", args)
+
+    main()
+
+    output = capsys.readouterr().out
+    assert "already exists" in output
+    assert "--output" in output
+    assert output_file.read_text(encoding="utf-8") == "original"
+
+
 def test_main_saves_analysis_to_requested_path(tmp_path, monkeypatch):
     profile_dir = tmp_path / "data" / "profile"
     profile_dir.mkdir(parents=True)
@@ -41,11 +63,12 @@ def test_main_saves_analysis_to_requested_path(tmp_path, monkeypatch):
     job_file = tmp_path / "job.txt"
     job_file.write_text("Python experience", encoding="utf-8")
     output_file = tmp_path / "result.json"
+    args = ["application_agent", "--file", str(job_file), "--output", str(output_file)]
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         sys,
         "argv",
-        ["application_agent", "--file", str(job_file), "--output", str(output_file)],
+        args,
     )
 
     before = datetime.now(timezone.utc)

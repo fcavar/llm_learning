@@ -9,6 +9,12 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 
+# Define skill aliases for matching
+SKILL_ALIASES = {
+    "data analysis": ["Datenanalyse"],
+}
+
+
 # Class to parse HTML and extract visible text
 class PageTextParser(HTMLParser):
     """Collect visible text while skipping scripts and styles."""
@@ -69,6 +75,13 @@ def find_matched_skills(skills: list[str], job_text: str) -> list[str]:
         pattern = r"(?<!\w)" + re.escape(skill) + r"(?!\w)"
         if re.search(pattern, job_text, flags=re.IGNORECASE):
             matches.append(skill)
+        else:
+            # Check for aliases if the skill itself is not found
+            for alias in SKILL_ALIASES.get(skill.casefold(), []):
+                alias_pattern = r"(?<!\w)" + re.escape(alias) + r"(?!\w)"
+                if re.search(alias_pattern, job_text, flags=re.IGNORECASE):
+                    matches.append(skill)
+                    break
     return matches
 
 
@@ -118,4 +131,6 @@ def save_analysis(file_path: Path, analysis: dict) -> None:
     # Save the analysis dictionary as a JSON file with indentation and UTF-8 encoding.
     json_text = json.dumps(analysis, indent=2, ensure_ascii=False)
 
-    file_path.write_text(json_text, encoding="utf-8")
+    # Use "x" mode to create the file only if it does not already exist, preventing overwriting
+    with file_path.open("x", encoding="utf-8") as file:
+        file.write(json_text)
