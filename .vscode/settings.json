@@ -3,6 +3,9 @@
         "editor.defaultFormatter": "ms-python.black-formatter",
         "editor.formatOnSave": true
     },
+    "black-formatter.interpreter": [
+        "C:\\Users\\Filip\\AppData\\Local\\Programs\\Python\\Python312\\python.exe"
+    ],
     "python.analysis.autoImportCompletions": true,
     "python.analysis.typeCheckingMode": "basic"
 }

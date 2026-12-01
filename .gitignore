@@ -8,7 +8,5 @@ data/profile/*
 !data/profile/.gitkeep
 !data/profile/profile.example.json
 data/job_descriptions/*
-!data/job_descriptions/.gitkeep
-!data/job_descriptions/example.txt
 output/*
 !output/.gitkeep

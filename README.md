@@ -1,44 +1,34 @@
 ﻿# Application Agent
 
-A learning project for a personal assistant that helps analyze job postings and prepare applications.
+A Python learning project for creating German cover letter drafts from an applicant profile and a job posting URL. The assistant uses a local language model through Ollama.
 
-## Project structure
+## Setup
 
-- `data/profile/` contains the applicant profile.
-- `data/job_descriptions/` contains job postings.
-- `src/application_agent/` contains the Python code.
-- `tests/` is reserved for automated tests.
-- `output/` is reserved for generated drafts.
-
-The program currently reads the profile and displays its skills and a job description. From the project directory, run the following in PowerShell:
+1. Start Ollama and download `qwen3:4b-instruct` with `ollama pull qwen3:4b-instruct`.
+2. Add your profile to `data/profile/profile.json` using `profile.example.json` as a guide.
+3. Run the application from the project directory in PowerShell:
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m application_agent.cli
+.\.venv\bin\python.exe -m application_agent.cli --url "https://example.com/job"
 ```
 
-To load a job posting from a link, pass the URL in quotes:
+The draft is displayed and saved to `output/cover_letter.txt`. Choose another file using `--output "output/company.txt"`. The destination directory must already exist. Existing files are not overwritten. Check the draft against your profile and the job posting before using it.
+
+## Project structure
+
+- `src/application_agent/cli.py` handles arguments and coordinates the workflow.
+- `src/application_agent/profile.py` reads the applicant profile.
+- `src/application_agent/job_analysis.py` fetches and extracts text from the job page.
+- `src/application_agent/letter_draft.py` builds the model prompt.
+- `src/application_agent/llm.py` sends the prompt to local Ollama.
+- `tests/` contains automated tests.
+- `output/` contains generated drafts and is excluded from Git.
+
+Job sites may require JavaScript or block automated requests. The extracted page text can include navigation or related jobs, so verify the result. If the model or page cannot be reached, the CLI reports the error.
+
+Run the tests with:
 
 ```powershell
-python -m application_agent.cli --url "https://example.com/job"
+.\.venv\bin\python.exe -m pytest
 ```
-
-The program extracts text from the HTML page. Some sites require JavaScript or block automated requests, so their job descriptions may not be available this way.
-
-Choose either `--url` or `--file`. If neither is provided, the program uses the example job description.
-
-Use `--show-job` to display the job text used for the analysis. Without this flag, the text is still analyzed but is not printed.
-
-Skill matching is case-insensitive and uses aliases defined in `SKILL_ALIASES` in `job_analysis.py`. Store alias keys in case-folded form, for example `data analysis`. The profile skill `Data analysis` also matches `Datenanalyse`.
-
-To save an analysis to a specific file, use `--output`:
-
-```powershell
-python -m application_agent.cli --file "data/job_descriptions/example.txt" --output "output/example-analysis.json"
-```
-
-Without `--output`, the program writes to `output/analysis.json`. The output directory must already exist. If the output file already exists, the program leaves it unchanged and reports an error. Use `--output` with a different filename for another analysis.
-
-The saved analysis includes the source and a `created_at` timestamp in ISO 8601 format using UTC.
-
-`data/profile/profile.example.json` shows the profile format using placeholders. Your personal profile is stored in `data/profile/profile.json` and is excluded from Git by `.gitignore`.

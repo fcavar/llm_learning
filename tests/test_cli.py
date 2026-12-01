@@ -1,128 +1,62 @@
-import argparse
 import json
-import pytest
 import sys
 
-from datetime import datetime, timezone
+from urllib.error import URLError
 
-from application_agent.cli import main, parse_arguments, read_job_description
+from application_agent.cli import main
 
 
 # Tests for main
-@pytest.mark.parametrize("show_job", [False, True])
-def test_main_displays_job_only_when_requested(tmp_path, monkeypatch, capsys, show_job):
+def test_main_creates_draft_from_profile_and_url(tmp_path, monkeypatch, capsys):
     profile_dir = tmp_path / "data" / "profile"
     profile_dir.mkdir(parents=True)
-    (profile_dir / "profile.json").write_text(
-        json.dumps({"name": "Example", "skills": ["Python"]}), encoding="utf-8"
-    )
-    job_file = tmp_path / "job.txt"
-    job_text = "Unique job description: Python experience."
-    job_file.write_text(job_text, encoding="utf-8")
-    output_file = tmp_path / "result.json"
-    args = ["application_agent", "--file", str(job_file), "--output", str(output_file)]
-    if show_job:
-        args.append("--show-job")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", args)
-
-    main()
-
-    assert (job_text in capsys.readouterr().out) is show_job
-    result = json.loads(output_file.read_text(encoding="utf-8"))
-    assert result["matched_skills"] == ["Python"]
-
-
-def test_main_preserves_existing_output_and_explains_options(tmp_path, monkeypatch, capsys):
-    profile_dir = tmp_path / "data" / "profile"
-    profile_dir.mkdir(parents=True)
-    (profile_dir / "profile.json").write_text(
-        json.dumps({"name": "Example", "skills": ["Python"]}), encoding="utf-8"
-    )
-    job_file = tmp_path / "job.txt"
-    job_file.write_text("Python experience", encoding="utf-8")
-    output_file = tmp_path / "result.json"
-    output_file.write_text("original", encoding="utf-8")
-    args = ["application_agent", "--file", str(job_file), "--output", str(output_file)]
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", args)
-
-    main()
-
-    output = capsys.readouterr().out
-    assert "already exists" in output
-    assert "--output" in output
-    assert output_file.read_text(encoding="utf-8") == "original"
-
-
-def test_main_saves_analysis_to_requested_path(tmp_path, monkeypatch):
-    profile_dir = tmp_path / "data" / "profile"
-    profile_dir.mkdir(parents=True)
-    profile = {"name": "Example", "skills": ["Python", "SQL"]}
+    profile = {"name": "Example", "skills": ["Python"]}
     (profile_dir / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
-    job_file = tmp_path / "job.txt"
-    job_file.write_text("Python experience", encoding="utf-8")
-    output_file = tmp_path / "result.json"
-    args = ["application_agent", "--file", str(job_file), "--output", str(output_file)]
+    output = tmp_path / "draft.txt"
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        args,
-    )
+    monkeypatch.setattr(sys, "argv", ["app", "--url", "https://example.com/job", "--output", str(output)])
+    monkeypatch.setattr("application_agent.cli.read_job_description_from_url", lambda url: "Python developer")
+    calls = []
 
-    before = datetime.now(timezone.utc)
-    main()
-    after = datetime.now(timezone.utc)
+    def generate(received_profile, job_text):
+        calls.append((received_profile, job_text))
+        return "Application draft"
 
-    result = json.loads(output_file.read_text(encoding="utf-8"))
-    assert result["matched_skills"] == ["Python"]
-    assert result["unmatched_skills"] == ["SQL"]
-    assert result["source"] == str(job_file)
-    created_at = datetime.fromisoformat(result["created_at"])
-    assert created_at.utcoffset() == timezone.utc.utcoffset(created_at)
-    assert before <= created_at <= after
+    monkeypatch.setattr("application_agent.cli.create_cover_letter", generate)
+    assert main() == 0
+    assert calls == [(profile, "Python developer")]
+    assert output.read_text(encoding="utf-8") == "Application draft\n"
+    assert "Application draft" in capsys.readouterr().out
 
 
-# Tests for parse_arguments
-@pytest.mark.parametrize(
-    ("arguments", "expected_url", "expected_file"),
-    [
-        ([], None, None),
-        (["--url", "https://example.com/job"], "https://example.com/job", None),
-        (["--file", "job.txt"], None, "job.txt"),
-    ],
-)
-def test_parse_arguments_accepts_one_or_no_source(
-    monkeypatch, arguments, expected_url, expected_file
-):
-    monkeypatch.setattr(sys, "argv", ["application_agent", *arguments])
-
-    args = parse_arguments()
-
-    assert args.url == expected_url
-    assert args.file == expected_file
+def test_main_preserves_existing_draft(tmp_path, monkeypatch, capsys):
+    profile_dir = tmp_path / "data" / "profile"
+    profile_dir.mkdir(parents=True)
+    (profile_dir / "profile.json").write_text(json.dumps({"name": "Example"}), encoding="utf-8")
+    output = tmp_path / "draft.txt"
+    output.write_text("original", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["app", "--url", "https://example.com/job", "--output", str(output)])
+    monkeypatch.setattr("application_agent.cli.read_job_description_from_url", lambda url: "Job")
+    monkeypatch.setattr("application_agent.cli.create_cover_letter", lambda profile, job: "New draft")
+    assert main() == 1
+    assert output.read_text(encoding="utf-8") == "original"
+    assert "--output" in capsys.readouterr().err
 
 
-def test_parse_arguments_rejects_multiple_sources(monkeypatch, capsys):
-    monkeypatch.setattr(
-        sys, "argv", ["application_agent", "--url", "https://example.com/job", "--file", "job.txt"]
-    )
+def test_main_reports_unavailable_model(tmp_path, monkeypatch, capsys):
+    profile_dir = tmp_path / "data" / "profile"
+    profile_dir.mkdir(parents=True)
+    (profile_dir / "profile.json").write_text(json.dumps({"name": "Example"}), encoding="utf-8")
+    output = tmp_path / "draft.txt"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["app", "--url", "https://example.com/job", "--output", str(output)])
+    monkeypatch.setattr("application_agent.cli.read_job_description_from_url", lambda url: "Job")
 
-    with pytest.raises(SystemExit) as error:
-        parse_arguments()
+    def unavailable(profile, job):
+        raise URLError("connection refused")
 
-    assert error.value.code == 2
-    assert "not allowed with argument" in capsys.readouterr().err
-
-
-# Tests for read_job_description
-def test_read_job_description_from_file(tmp_path):
-    job_file = tmp_path / "job.txt"
-    job_text = "We are looking for Python experience."
-    job_file.write_text(job_text, encoding="utf-8")
-    args = argparse.Namespace(url=None, file=str(job_file))
-
-    result = read_job_description(args)
-
-    assert result == (job_text, str(job_file))
+    monkeypatch.setattr("application_agent.cli.create_cover_letter", unavailable)
+    assert main() == 1
+    assert "Could not generate" in capsys.readouterr().err
+    assert not output.exists()
